@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project basedir="." name="xrechnung-testsuite" default="compile-test">
+ <!-- keep property to satisfy IDE validation -->
+  <property name="xsbi.abu.dir"
+    location="${basedir}/_vendor/xsbi-0.3.0-SNAPSHOT/abu" />
+  
+  <import file="${xsbi.abu.dir}/abu-common.xml" />
+  <include file="${xsbi.abu.dir}/abu-saxon-provider.xml" />
+  
+  <property name="maintenance.version" value="4" />
+  
+  <property name="_xrechnung.version.majorminor" value="4.0" />
+  <property name="xrechnung.version.full" value="${_xrechnung.version.majorminor}.0" />
+  
+  <property name="src.doc.dir" location="${src.dir}/${maintenance.version}/doc" />
+  
+  <property name="testsuite.version.date" value="2027-07-31-SNAPSHOT" />
+  
+  <property name="src.dir" location="${basedir}/src" />
+  
+  <!-- the source of test instances -->
+  <property name="test.src.dir" location="${src.dir}/${maintenance.version}/test" />
+  <property name="test.src.technical.dir"
+    location="${test.src.dir}/technical-cases" />
+  <property name="test.src.business.dir"
+    location="${test.src.dir}/business-cases" />
+  <!-- test instances in the build directory-->
+  <property name="test.build.dir" location="${build.dir}/${maintenance.version}/instances" />
+  <property name="test.build.technical.dir"
+    location="${test.build.dir}/technical-cases" />
+  
+  <property name="test.build.standard.dir"
+    location="${test.build.dir}/standard" />
+  <property name="test.build.extension.dir"
+    location="${test.build.dir}/extension" />
+  <property name="test.build.generated.dir"
+    location="${test.build.dir}/generated" />
+  <property name="reports.dir" location="${build.dir}/${maintenance.version}/reports" />
+  
+  <!-- ci/cd  -->
+  <property name="project.artifact.id"
+    value="xrechnung-${xrechnung.version.full}-testsuite" />
+  <property name="project.artifact.zip.name"
+    value="${project.artifact.id}-${testsuite.version.date}.zip" />
+  
+  <property name="dist.name"
+    value="xrechnung-${xrechnung.version.full}-testsuite-${testsuite.version.date}" />
+  
+  <!-- For cii2ubl -->
+  <property name="_cii2ubl.version" value="4.0.0" />
+  <property name="cii2ubl.download.skipexisting" value="true" />
+  <property name="cii2ubl.download.url" value="${_cii2ubl.baseurl}en16931-cii2ubl-parent-pom-${_cii2ubl.version}/en16931-cii2ubl-cli-${_cii2ubl.version}-shaded.jar" />
+  <property name="cii2ubl.jar" value="en16931-cii2ubl-${_cii2ubl.version}.jar" />
+  <property name="cii2ubl.customizationid" value="urn:cen.eu:en16931:2026#compliant#urn:xeinkauf.de:kosit:xrechnung_${_xrechnung.version.majorminor}" />
+  <property name="cii2ubl.profileid" value="urn:fdc:peppol.eu:2026:poacc:billing:01:1.0" />
+  <property name="cii2ubl.local.enabled" value="false" />
+  <property name="cii2ubl.local.url" value="define in development.build.properties" />
+  
+  <!--  this must be a direct absolute path  -->
+
+  <property name="validator.configuration.resources.dir" value="${validator.configuration.project.dir}/build/resources"/> 
+  <property name="validator.dir" value="${validator.configuration.project.dir}/lib"/>
+  <property name="validator.version.full" value="1.6.3"/>
+  <property name="validator.jar" value="validator-${validator.version.full}-standalone.jar"/>
+  
+  <target name="compile-test"
+    description="Compiling test instances from sources">
+    <!-- Currently we just copy, but later we will transform etc. before testing -->
+    <copy todir="${test.build.technical.dir}">
+      <fileset dir="${test.src.technical.dir}"/>
+    </copy>
+  </target>
+  
+  <target name="compile-doc" depends="init"
+    description="Compiling documentation from sources">
+    <copy todir="${build.dir}/${maintenance.version}" verbose="true">
+      <fileset dir="${src.doc.dir}" />
+    </copy>
+  </target>
+  
+  <target name="compile" depends="compile-test, compile-doc"
+    description="Compiling XR 4.0 Testsuite from sources">
+  </target>
+  
+  <target name="provide-validator-configuration">
+    
+    <fail unless="validator.configuration.project.dir"
+      message="Set validator.configuration.project.dir property e.g. at command line" />
+    
+    <echo message="Checking ${validator.configuration.resources.dir}" />
+    
+    <fail unless="validator.configuration.resources.dir"
+      message="Set validator.configuration.resources.dir in properties file" />
+    
+    <fail
+      message="Directory does not exist: ${validator.configuration.resources.dir}">
+      <condition>
+        <not>
+          <available file="${validator.configuration.resources.dir}" type="dir"
+          />
+        </not>
+      </condition>
+    </fail>
+    
+    <fail message="Validator does not exist: ${validator.jar}">
+      <condition>
+        <not>
+          <available file="${validator.dir}/${validator.jar}" type="file" />
+        </not>
+      </condition>
+    </fail>
+    
+  </target>
+
+  <target name="validator-technical-test"
+    depends="compile-test, provide-validator-configuration"
+    description="Testsuite technical validation with Validator XRechnung Configuration"
+    >
+    <echo>Creating validation reports for technical cases ...</echo>
+    <java jar="${validator.dir}/${validator.jar}" failonerror="yes" fork="yes"
+      dir="${basedir}">
+      <arg value="-s" />
+      <arg value="${validator.configuration.project.dir}/build/scenarios.xml" />
+      
+      <arg value="-r" />
+      <arg value="${validator.configuration.project.dir}/build" />
+      <arg value="-h" />      
+      <arg value="-o" />
+      <arg value="${reports.dir}" />
+      <arg value="${test.build.technical.dir}/cius" />
+    </java>
+  </target>
+  
+  <target name="validator-test">
+    <echo>No testing until validator configuration available</echo>
+  </target>
+  
+  <target name="test" depends="compile-test,validator-test"
+    description="Perform all tests">
+    <echo message="Executing all tests" />
+  </target>
+  
+  <target name="retrieve-cii2ubl-remote" unless="${cii2ubl.local.enabled}">
+    <echo>Downloading remote CII2UBL</echo>
+    <get src="${cii2ubl.download.url}" 
+      dest="${lib.dir}/${cii2ubl.jar}" 
+      verbose="true"
+      skipexisting="${cii2ubl.download.skipexisting}"
+      usetimestamp="true" />
+  </target>
+  
+  <target name="retrieve-cii2ubl-local" if="${cii2ubl.local.enabled}">
+    <echo>Using local CII2UBL</echo>
+    <copy file="${cii2ubl.local.url}" tofile="${lib.dir}/${cii2ubl.jar}"/>
+  </target>
+  <macrodef name="execute-cii2ubl" description="Execute cii2ubl on the provided parameters">
+    <attribute name="srcdir" description="Directory with the CII files" />
+    <attribute name="dstdir" default="${test.build.generated.dir}" />
+    <attribute name="filemask" default="*_uncefact.xml" />
+    
+    <sequential>
+      <echo>Running CII2UBL in @{srcdir}</echo>
+      <java jar="${lib.dir}/${cii2ubl.jar}" failonerror="true" fork="true" dir="${basedir}">
+        <arg value="--mode" />
+        <arg value="AUTOMATIC" />
+        <arg value="--ubl-customizationid" />
+        <arg value="${cii2ubl.customizationid}" />
+        <arg value="--ubl-profileid" />
+        <arg value="${cii2ubl.profileid}" />
+        <arg value="--ubl-defaultorderrefid" />
+        <arg value="'-'" />
+        <arg value="--target" />
+        <arg value="@{dstdir}" />
+        <arg value="--output-suffix" />
+        <arg value="_ubl_generated" />      
+        <arg value="@{srcdir}/@{filemask}" />
+      </java>
+    </sequential>  
+  </macrodef>
+  
+  <target name="cii2ubl" depends="retrieve-cii2ubl-remote, retrieve-cii2ubl-local">
+    <!--
+    <execute-cii2ubl srcdir="${test.src.business.dir}/standard" dstdir="${test.build.generated.dir}/business-cases" />
+    -->
+    <execute-cii2ubl srcdir="${test.src.technical.dir}/cvd" dstdir="${test.build.generated.dir}/technical-cases" />
+  </target>
+  
+  <target name="dist-only" description="Create distribution zip for release">
+    <zip destfile="${dist.dir}/${dist.name}.zip">
+      
+      <zipfileset dir="${test.build.dir}" includes="extension/**,standard/**,technical-cases/**" prefix="instances" />
+      <zipfileset dir="doc" prefix="doc"/>
+      
+      <fileset dir="${basedir}">
+        <include name="README.md" />
+        <include name="CHANGELOG.md" /> 
+      </fileset>
+      
+      <fileset dir="${build.dir}/${maintenance.version}">
+        <include name="test-overview.md" />
+      </fileset>
+      
+    </zip>
+  </target>
+  
+  <target name="dist" depends="test, compile-doc, dist-only"
+    description="Create distribution zip for release">
+    <echo message="Created distribution" />
+    
+  </target>
+
+</project>
